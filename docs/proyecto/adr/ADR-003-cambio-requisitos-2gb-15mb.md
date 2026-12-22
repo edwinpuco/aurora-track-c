@@ -17,7 +17,7 @@ La calidad (≥ 90%), la nube (≤ 15%) y el p95 en el teléfono (≤ 50 ms) no 
 
 **Decisión:** se mantiene el **estudiante 4×256 INT8 en todos los teléfonos**, y cambia la regla de selección de ADR-002. El número que lo justifica es el margen de cada variante. El 4×256 excede en 4.3 MB (4%) un presupuesto de memoria que nosotros derivamos con un factor 2x de seguridad (S7). El 2×128 cumple la memoria, pero deja **0.1 puntos** sobre el 90%, que es un requisito del negocio: cualquier deriva lo pondría debajo. Preferimos consumir margen de un presupuesto propio antes que de un requisito.
 1. **La regla de ADR-002 ya no aplica.** Decía "si falta calidad, subir al 4×512", y el 4×512 no cabe en 15 MB. La nueva regla, en orden: (a) mejor destilación del mismo tamaño; (b) recortar el vocabulario, porque el 70% del estudiante son embeddings; (c) más tráfico a la nube, con aprobación del negocio.
-2. **El manifiesto agrega un segmento `ram_gb ≤ 2`.** El canary del 1% en ese segmento mide la memoria de la sesión y los cierres de la app. Si la memoria pasa de 100 MB, ese segmento recibe el **2×128**, ya exportado (5.2 MB), sin publicar una app nueva.
+2. **El manifiesto agrega un segmento `ram_gb ≤ 2`.** El canary del 1% en ese segmento mide la memoria de la sesión, el p95 y los cierres de la app. Si la memoria pasa de 100 MB **o el p95 pasa de 39 ms**, ese segmento recibe el **2×128**, ya exportado (5.2 MB), sin publicar una app nueva. El p95 importa porque el k medido en un teléfono real es **7.9**, no 3-4: el 4×256 dio 28.2 ms en un Moto G72 de gama media, así que un teléfono de 2 GB ~1.4x más lento ya pasaría los 39 ms. El 2×128 daría ~9 ms.
 
 **Alternativas descartadas:**
 * **El 4×512 en INT4:** ~15 MB, en el límite. Además, la CPU del teléfono no tiene kernels INT4, así que sería más lento que INT8.
@@ -28,5 +28,5 @@ La calidad (≥ 90%), la nube (≤ 15%) y el p95 en el teléfono (≤ 50 ms) no 
 **Consecuencias:**
 * **Mejora el costo de distribución:** 1,234 USD por versión, contra 1,530 de tope y 3,060 con 30 MB.
 * **Se pierde el respaldo de ancho:** la calidad local queda atada a lo que rinda la destilación en 11 M parámetros.
-* **Queda abierto un riesgo medido:** la memoria está 4% sobre el presupuesto, medida como RSS de Python y no en el runtime del teléfono. Se mide en el canary de 2 GB, con el 2×128 como salida ya preparada.
+* **Quedan abiertos dos riesgos medidos:** la memoria está 4% sobre el presupuesto (medida como RSS de Python), y al p95 le queda un margen de 1.4x en un teléfono de gama media (28.2 ms contra 39 ms). Los dos se miden en el canary de 2 GB, con el 2×128 como salida ya preparada.
 * **Se vigila por segmento de RAM:** p95, memoria, cierres de la app y % derivado a la nube. Los dos segmentos usan el mismo modelo, así que deberían dar el mismo % a la nube; si difieren, algo del runtime cambia la salida.

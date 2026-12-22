@@ -7,7 +7,7 @@
 
 ## 1. Resultado en una frase
 
-El clasificador pasa de **268.8 MB y 170.8 ms** (p95 en Colab, PyTorch FP32) a un modelo de **12.1 MB** que responde en **3.56 ms** (48x más rápido) con **91.30%** de accuracy, la misma calidad que la línea base (91.23%). Corre fuera del notebook, en el navegador con ONNX Runtime Web (p95 3.55 ms, 91.27%), y resuelve localmente **el 100%** de las consultas, sin red. Cumple los presupuestos de tamaño, latencia, calidad del sistema y tráfico a la nube; con el cambio a 2 GB y 15 MB, excede por **4.3 MB** el presupuesto de memoria (ADR-003). No cumple dos de calidad: la accuracy local en el test y el recall de una intención.
+El clasificador pasa de **268.8 MB y 170.8 ms** (p95 en Colab, PyTorch FP32) a un modelo de **12.1 MB** que responde en **3.56 ms** (48x más rápido) con **91.30%** de accuracy, la misma calidad que la línea base (91.23%). Corre fuera del notebook, en el navegador de un teléfono real con ONNX Runtime Web (Motorola Moto G72: **p95 28.2 ms ≤ 39**, 91.27%), y resuelve localmente **el 100%** de las consultas, sin red. Cumple los presupuestos de tamaño, latencia, calidad del sistema y tráfico a la nube; con el cambio a 2 GB y 15 MB, excede por **4.3 MB** el presupuesto de memoria (ADR-003). No cumple dos de calidad: la accuracy local en el test y el recall de una intención.
 
 ## 2. Hoja de presupuestos: objetivo, valor medido y si cumple
 
@@ -15,7 +15,7 @@ Harness oficial c-1.0 (sha `25b868f8154c`), Colab CPU (Xeon @ 2.20 GHz, 2 hilos)
 
 | # | Presupuesto | Tarea 1 | Vigente | Línea base | **Final (4×256 INT8)** | ¿Cumple? |
 |---|---|---|---|---|---|---|
-| 1a | Tokenizer + modelo p95, **teléfono** | ≤ 39 ms | = | no cabe | Navegador (Edge, PC): **3.55 ms** medido · teléfono: ~10.7 ms (k = 3) / ~14.2 ms (k = 4) estimado | Sí en el navegador; teléfono estimado |
+| 1a | Tokenizer + modelo p95, **teléfono** | ≤ 39 ms | = | no cabe | **28.2 ms** medido en un Moto G72 (Chrome, WASM, 1 hilo); k = 7.9 | Sí (margen 1.4x) |
 | 1b | Tokenizer + modelo p95, Colab | ≤ 13 ms | **≤ 9.75 ms** | 170.8 ms | **3.56 ms** | Sí |
 | 2 | Latencia de las derivadas p95 | ≤ 800 ms | = | — | ~311 ms (red supuesta de 300 ms) | Sí (estimado) |
 | 5 | Costo de la nube | ≤ 300 USD/mes | = | — | 292 USD/mes, 0% derivado | Sí |
@@ -47,7 +47,7 @@ La tarea 2 mostró dos brechas de ~10x, en tamaño (9x) y en latencia (10.5x), y
 
 **La destilación rindió más de lo predicho.** En la tarea 2 predije, para el 4×256, ~8x de aceleración y 89.5% de accuracy; medí 48x y 91.3%. Fallé por dos razones: el overhead de PyTorch pesaba más de lo estimado (ONNX solo, sin cambiar el modelo, ya da 2.5x) y el profesor transfirió casi toda su calidad. El 2×128 se predijo en 84% y llegó a 90.0%.
 
-**Paridad** (`paridad.json`): tokenizer ligero contra `AutoTokenizer`, 100% de ids iguales; ONNX FP32 contra PyTorch, 100% de predicciones iguales; INT8 contra FP32 del mismo estudiante, 99.6% (ese es el costo de cuantizar, no un error). **En el navegador** (`web/`, Edge con ONNX Runtime Web 1.31.1 en WASM, mismo método que el harness: 500 consultas, 3 corridas, 3,080 de prueba): sha256 verificado contra el manifiesto, ids del tokenizer 100%, predicción igual a Python 99.7%, p95 3.55 ms (4.00 / 3.47 / 3.55) y accuracy 91.27% (`resultados/proyecto/navegador/`).
+**Paridad** (`paridad.json`): tokenizer ligero contra `AutoTokenizer`, 100% de ids iguales; ONNX FP32 contra PyTorch, 100% de predicciones iguales; INT8 contra FP32 del mismo estudiante, 99.6% (ese es el costo de cuantizar, no un error). **En el navegador** (`web/`, Edge con ONNX Runtime Web 1.31.1 en WASM, mismo método que el harness: 500 consultas, 3 corridas, 3,080 de prueba): sha256 verificado contra el manifiesto, ids del tokenizer 100%, predicción igual a Python 99.7%, p95 3.55 ms (4.00 / 3.47 / 3.55) y accuracy 91.27%. **En un teléfono real**, publicado en GitHub Pages: Motorola Moto G72 (8 núcleos, 6 GB), Chrome, 1 hilo de WASM, con p95 de **28.23 ms** (corridas 28.52 / 28.23 / 27.95), p50 de 13.3 ms, accuracy de 91.27% y paridad de ids del 100% (`resultados/proyecto/navegador/`).
 
 ## 4. La cascada: el umbral elegido con datos
 
@@ -65,7 +65,7 @@ Regla fijada en ADR-001 antes de medir: el umbral más bajo con accuracy local �
 
 ## 5. El cambio de requisitos (2 GB, ≤ 15 MB)
 
-Ver ADR-003. El 4×512 queda fuera (29.7 MB > 15) y el 4×256 pasa a ser la única opción con margen de calidad. Cumple tamaño (12.1 MB) y latencia (3.56 ms ≤ 9.75), pero mide 104.3 MB de memoria contra 100. El único que cumple todo, el 2×128, queda en el límite de calidad (90.0%). Se decide el 4×256, con el 2×128 preparado en el manifiesto para el segmento de 2 GB si la memoria medida en el teléfono pasa del presupuesto.
+Ver ADR-003. El 4×512 queda fuera (29.7 MB > 15) y el 4×256 pasa a ser la única opción con margen de calidad. Cumple tamaño (12.1 MB) y latencia (28.2 ms en un G72), pero mide 104.3 MB de memoria contra 100, y en un teléfono de 2 GB, más lento, la latencia queda en riesgo (k medido 7.9). El único que cumple todo, el 2×128, queda en el límite de calidad (90.0%). Se decide el 4×256, con el 2×128 preparado en el manifiesto para el segmento de 2 GB si en el canary la memoria pasa de 100 MB o el p95 de 39 ms.
 
 ## 6. Lo que intentamos y no funcionó (con el número que lo descartó)
 
@@ -81,7 +81,7 @@ Ver ADR-003. El 4×512 queda fuera (29.7 MB > 15) y el 4×256 pasa a ser la úni
 
 ## 7. ¿Qué pasaría si…? Tres números nuestros
 
-**(1) El factor teléfono/Colab k.** *Medido:* p95 de 3.56 ms en Colab, con corridas de 3.56 / 3.55 / 3.57. *Predicción:* el modelo cumple los 39 ms mientras k ≤ 39 / 3.56 ≈ **11**. El supuesto es k = 3-4, así que hay margen para un teléfono ~3x más lento que el supuesto, por ejemplo WASM sin SIMD. Con DistilBERT INT8 haría falta k ≤ 0.8, un teléfono más rápido que Colab: nunca.
+**(1) El factor teléfono/Colab k.** *Medido:* p95 de 3.56 ms en Colab y de 28.23 ms en un Moto G72, la misma página y el mismo método: **k = 7.9**, no el 3 que supuso la tarea 1 (S3). Hay dos causas: el navegador corre con 1 hilo de WASM, porque GitHub Pages no permite el aislamiento que necesitan los hilos, mientras que Colab usa 2 hilos nativos; y la CPU del teléfono es más débil. *Predicción:* el 4×256 cumple los 39 ms mientras k ≤ 39 / 3.56 ≈ **11**, es decir, en un teléfono hasta ~1.4x más lento que el G72. Un Android de 2-3 GB, más lento que un G72 de gama media, probablemente lo pase (~2x → ~56 ms). El 2×128 (1.12 ms × 7.9 ≈ 9 ms) aguanta un teléfono 4x más lento. Por eso el canary del segmento de 2 GB mide también el p95 (ADR-003). Con DistilBERT INT8, 49 ms × 7.9 ≈ 390 ms: imposible.
 
 **(2) La fracción que va a la nube.** *Medido:* 0% con u = 0. *Predicción:* si Aurora lanza un producto y el 20% de las consultas son intenciones que el modelo no conoce, **con u = 0 ninguna sale del teléfono**: se responden con una intención equivocada y el sistema cae a ~0.8 × 91.3 ≈ **73%**. El % a la nube sigue en 0, así que la alerta "% a la nube > 15%" **no se dispara**. Con u = 0.45, ~90% de esas consultas tendrían baja confianza: % a la nube ≈ 0.8 × 3.8 + 0.2 × 90 ≈ **21%**, y la alerta saltaría el primer día. Lección: un umbral de 0 apaga la cascada como sensor. La próxima versión de la regla agrega un umbral mínimo (0.45: +0.9 puntos con 3.8% de nube) y se vigila además el histograma de confianza.
 
@@ -92,7 +92,7 @@ Ver ADR-003. El 4×512 queda fuera (29.7 MB > 15) y el 4×256 pasa a ser la úni
 **Reproducir:** notebook C2. Las partes 0-1 corren en GPU T4 (destilar tarda 1-3 min por estudiante); las partes 2-6 en CPU, con todo guardado en Drive. Para medir en un teléfono, descomprimir `web_export.zip` en `web/` y publicar la carpeta en GitHub Pages.
 
 **Límites declarados:**
-1. El navegador se midió en una PC, no en un teléfono, así que k sigue siendo el supuesto S3 (3-4). La página está lista para medirlo: publicarla en GitHub Pages y pulsar **Medir** desde el teléfono.
+1. El teléfono medido es de gama media (Moto G72, 6 GB), no el de gama baja del enunciado (3 GB y luego 2 GB). Por eso la latencia en el teléfono objetivo sigue siendo una predicción (punto 7.1).
 2. Los p95 de las variantes grandes varían 30-99% entre corridas en Colab; las conclusiones se apoyan en factores de 2x o más.
 3. La memoria se midió como RSS del proceso Python del harness, no en el runtime del teléfono.
 4. La red de las derivadas (300 ms) es un supuesto, no una medición.
@@ -120,7 +120,7 @@ La calidad (≥ 90%), la nube (≤ 15%) y el p95 en el teléfono (≤ 50 ms) no 
 
 **Decisión:** se mantiene el **estudiante 4×256 INT8 en todos los teléfonos**, y cambia la regla de selección de ADR-002. El número que lo justifica es el margen de cada variante. El 4×256 excede en 4.3 MB (4%) un presupuesto de memoria que nosotros derivamos con un factor 2x de seguridad (S7). El 2×128 cumple la memoria, pero deja **0.1 puntos** sobre el 90%, que es un requisito del negocio: cualquier deriva lo pondría debajo. Preferimos consumir margen de un presupuesto propio antes que de un requisito.
 1. **La regla de ADR-002 ya no aplica.** Decía "si falta calidad, subir al 4×512", y el 4×512 no cabe en 15 MB. La nueva regla, en orden: (a) mejor destilación del mismo tamaño; (b) recortar el vocabulario, porque el 70% del estudiante son embeddings; (c) más tráfico a la nube, con aprobación del negocio.
-2. **El manifiesto agrega un segmento `ram_gb ≤ 2`.** El canary del 1% en ese segmento mide la memoria de la sesión y los cierres de la app. Si la memoria pasa de 100 MB, ese segmento recibe el **2×128**, ya exportado (5.2 MB), sin publicar una app nueva.
+2. **El manifiesto agrega un segmento `ram_gb ≤ 2`.** El canary del 1% en ese segmento mide la memoria de la sesión, el p95 y los cierres de la app. Si la memoria pasa de 100 MB **o el p95 pasa de 39 ms**, ese segmento recibe el **2×128**, ya exportado (5.2 MB), sin publicar una app nueva. El p95 importa porque el k medido en un teléfono real es **7.9**, no 3-4: el 4×256 dio 28.2 ms en un Moto G72 de gama media, así que un teléfono de 2 GB ~1.4x más lento ya pasaría los 39 ms. El 2×128 daría ~9 ms.
 
 **Alternativas descartadas:**
 * **El 4×512 en INT4:** ~15 MB, en el límite. Además, la CPU del teléfono no tiene kernels INT4, así que sería más lento que INT8.
@@ -131,7 +131,7 @@ La calidad (≥ 90%), la nube (≤ 15%) y el p95 en el teléfono (≤ 50 ms) no 
 **Consecuencias:**
 * **Mejora el costo de distribución:** 1,234 USD por versión, contra 1,530 de tope y 3,060 con 30 MB.
 * **Se pierde el respaldo de ancho:** la calidad local queda atada a lo que rinda la destilación en 11 M parámetros.
-* **Queda abierto un riesgo medido:** la memoria está 4% sobre el presupuesto, medida como RSS de Python y no en el runtime del teléfono. Se mide en el canary de 2 GB, con el 2×128 como salida ya preparada.
+* **Quedan abiertos dos riesgos medidos:** la memoria está 4% sobre el presupuesto (medida como RSS de Python), y al p95 le queda un margen de 1.4x en un teléfono de gama media (28.2 ms contra 39 ms). Los dos se miden en el canary de 2 GB, con el 2×128 como salida ya preparada.
 * **Se vigila por segmento de RAM:** p95, memoria, cierres de la app y % derivado a la nube. Los dos segmentos usan el mismo modelo, así que deberían dar el mismo % a la nube; si difieren, algo del runtime cambia la salida.
 
 <div class="salto"></div>
@@ -203,6 +203,14 @@ Objetivo [#12]: ≥ 95% de los teléfonos activos fuera de la versión mala en �
 Página `web/` en Microsoft Edge con ONNX Runtime Web (WASM): versión, verificación del sha256 y benchmark con el mismo método que el harness.
 
 <img src="navegador_rec.png" style="max-height:240mm">
+
+<div class="salto"></div>
+
+# Anexo B (cont.) · En un teléfono real
+
+La misma página, publicada en GitHub Pages (https://edwinpuco.github.io/aurora-track-c/) y abierta en un **Motorola Moto G72** (8 núcleos, 6 GB de RAM, Chrome, WASM con 1 hilo): p95 de **28.23 ms** (≤ 39 ms), k medido de 7.9, accuracy de 91.27% en las 3,080 consultas y paridad de ids del 100%.
+
+<img src="telefono.png" style="max-height:225mm;display:block;margin:auto">
 
 <div class="salto"></div>
 

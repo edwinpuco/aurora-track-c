@@ -62,9 +62,12 @@ aurora-track-c/
 | p95 batch 1 en Colab | 170.8 ms | **3.56 ms** (48x) |
 | Tamaño (modelo + tokenizer) | 268.8 MB | **12.1 MB** (≤ 15 MB) |
 | Memoria incremental | 511 MB | **104 MB** |
-| En el navegador (Edge, ONNX Runtime Web) | — | p95 3.55 ms · accuracy 91.27% · paridad de ids 100% |
+| En el navegador (Edge en PC, ONNX Runtime Web) | — | p95 3.55 ms · accuracy 91.27% · paridad de ids 100% |
+| **En un teléfono real** (Moto G72, Chrome, WASM 1 hilo) | — | **p95 28.2 ms** (≤ 39 ms) · accuracy 91.27% · k = 7.9 |
 | Tráfico a la nube (umbral elegido en validación) | — | 0% |
 
 Todas las tablas están en `resultados/proyecto/tablas/resumen_resultados.md`; el análisis, en `docs/proyecto/design_doc_final.md`.
 
-**Límites:** el factor teléfono/Colab (k) no se midió en un teléfono real: para medirlo, publicar `web/` en GitHub Pages y pulsar **Medir** desde el teléfono. Los p95 de las variantes grandes de DistilBERT varían 30-99% entre corridas en Colab (CPU compartida).
+**La app publicada:** https://edwinpuco.github.io/aurora-track-c/ (rama `gh-pages`, generada con `git subtree split --prefix web`). Pulsar **Medir** desde cualquier teléfono.
+
+**Límites:** el teléfono medido es de gama media (6 GB), no el de gama baja del enunciado. Los p95 de las variantes grandes de DistilBERT varían 30-99% entre corridas en Colab (CPU compartida).
