@@ -1,0 +1,4 @@
+web/modelos/** -text
+web/vendor/** -text
+web/manifest.json -text
+web/bench.json -text
