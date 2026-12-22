@@ -1,0 +1,9 @@
+,recall
+why_verify_identity,0.675
+balance_not_updated_after_bank_transfer,0.7
+declined_transfer,0.725
+pending_transfer,0.8
+pin_blocked,0.825
+top_up_reverted,0.825
+card_acceptance,0.825
+compromised_card,0.825

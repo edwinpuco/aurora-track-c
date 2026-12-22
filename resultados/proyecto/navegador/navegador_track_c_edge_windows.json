@@ -1,0 +1,28 @@
+{
+  "fecha": "2026-12-22T04:52:58.642Z",
+  "version_modelo": "1.0.0",
+  "umbral": 0,
+  "paridad_ids": 1,
+  "paridad_prediccion": 0.9966666666666667,
+  "p50_ms": 1.7950000166893005,
+  "p95_ms": 3.551249957084656,
+  "p99_ms": 5.335199919939041,
+  "p95_ms_corridas": "4.00 / 3.47 / 3.55",
+  "accuracy_local_todo": 0.9126623376623376,
+  "pct_local": 1,
+  "pct_nube": 0,
+  "accuracy_local_aceptadas": 0.9126623376623376,
+  "descarga_mb": 12.092054,
+  "runtime": "onnxruntime-web 1.31.1 (local, vendor/)",
+  "hilos": 4,
+  "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "nucleos": 12,
+  "ram_gb_aprox": 16,
+  "referencia_colab": {
+    "p50_ms": 1.74,
+    "p95_ms": 3.56,
+    "accuracy": 0.913,
+    "hilos": 2
+  },
+  "k_medido_p95": 0.9975421227765887
+}

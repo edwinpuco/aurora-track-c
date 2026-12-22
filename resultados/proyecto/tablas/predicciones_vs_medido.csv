@@ -1,0 +1,9 @@
+tecnica,p95_pred,p95_medido,tam_pred,tam_medido,acc_pred,acc_medida
+ONNX Runtime FP32 (DistilBERT),105.32,69.34,269.0,268.9,0.9123,0.9123
+ONNX Runtime INT8 dinámico (DistilBERT),68.45,49.02,68.0,68.1,0.9073,0.9101
+Poda 50% no estructurada (sin reentrenar),136.91,163.6,269.0,268.8,0.8923,0.8747
+Quitar 2 de 6 capas (sin reentrenar),97.79,90.19,212.0,212.1,0.6,0.7753
+Estudiante L4-H512 destilado + ONNX INT8,27.38,9.84,30.0,29.7,0.915,0.9231
+Estudiante L4-H256 destilado + ONNX INT8,17.11,3.56,12.0,12.1,0.895,0.913
+Estudiante L2-H128 destilado + ONNX INT8,11.41,1.12,5.0,5.2,0.84,0.9
+TF-IDF + LogReg (referencia del notebook),0.6,6.75,15.0,15.1,0.87,0.8938

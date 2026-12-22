@@ -1,0 +1,56 @@
+{
+  "ONNX Runtime FP32 (DistilBERT)": {
+    "p95_ms": 105.32,
+    "tamano_mb": 269.0,
+    "accuracy": 0.9123,
+    "por_que": "Mismo cómputo FP32; ONNX Runtime fusiona MatMul+Add+GELU y LayerNorm y quita overhead del intérprete de PyTorch por operador, que pesa con batch 1 y ~15 tokens. Espero 1.2-1.5x (S4, caso D). Calidad idéntica salvo redondeo."
+  },
+  "ONNX Runtime INT8 dinámico (DistilBERT)": {
+    "p95_ms": 68.45,
+    "tamano_mb": 68.0,
+    "accuracy": 0.9073,
+    "por_que": "Pesos de MatMul y embeddings (Gather) a INT8: ~4x menos bytes (268 -> ~67 MB). En CPU x86 hay kernels INT8 (VNNI/AVX2), así que el cómputo de las capas Linear baja; la atención, softmax, LayerNorm y el tokenizer siguen en FP32: 1.5-2.5x total, no 4x. Pérdida esperada < 1 punto. Sigue sin cumplir 30 MB."
+  },
+  "Poda 50% no estructurada (sin reentrenar)": {
+    "p95_ms": 136.91,
+    "tamano_mb": 269.0,
+    "accuracy": 0.8923,
+    "por_que": "Ceros sueltos en matrices densas: el runtime multiplica igual, así que 1x en latencia y mismo tamaño en safetensors denso. Sin reentrenar pierde algo de calidad (~2 puntos). Es la 'sorpresa habitual' de S4: la incluyo como control que espero descartar."
+  },
+  "Quitar 2 de 6 capas (sin reentrenar)": {
+    "p95_ms": 97.79,
+    "tamano_mb": 212.0,
+    "accuracy": 0.6,
+    "por_que": "Se elimina 1/3 del cómputo del encoder (~1.4x), pero los embeddings (36% de los pesos) quedan: tamaño ~0.79x. Las capas siguientes reciben representaciones que nunca vieron: espero una caída fuerte (~30 puntos). Control para mostrar por qué hay que destilar, no recortar."
+  },
+  "Estudiante L4-H512 destilado + ONNX INT8": {
+    "p95_ms": 27.38,
+    "tamano_mb": 30.0,
+    "accuracy": 0.915,
+    "por_que": "28.8 M parámetros (15.6 M en embeddings de 512): INT8 ≈ 29 MB + tokenizer 0.7 MB, justo en el límite de 30 MB. Capas: 12.6 M vs 42.5 M (3.4x menos FLOPs) y además INT8: ~5x. La destilación con logits del profesor recupera casi todo: ~91-92%."
+  },
+  "Estudiante L4-H256 destilado + ONNX INT8": {
+    "p95_ms": 17.11,
+    "tamano_mb": 12.0,
+    "accuracy": 0.895,
+    "por_que": "11.2 M parámetros, 7.8 M de ellos en embeddings: INT8 ≈ 11.3 MB + tokenizer. Las capas hacen 13x menos FLOPs que DistilBERT, pero con tan poco cómputo dominan el overhead fijo y el tokenizer: espero ~8x, no 13x. Calidad ~89-90%: por eso va en cascada con la nube."
+  },
+  "Estudiante L2-H128 destilado + ONNX INT8": {
+    "p95_ms": 11.41,
+    "tamano_mb": 5.0,
+    "accuracy": 0.84,
+    "por_que": "4.4 M parámetros (3.9 M en embeddings): ~5 MB. Muy rápido, pero 2 capas de 128 no alcanzan para 77 intenciones finas: ~84%. Con esa calidad la cascada mandaría >15% a la nube."
+  },
+  "Cascada L4-H256 INT8 -> DistilBERT en la nube": {
+    "p95_ms": 17.11,
+    "tamano_mb": 12.0,
+    "accuracy": 0.915,
+    "por_que": "Lo dudoso (confianza baja) lo resuelve el profesor (~93%). Espero ~10-14% del tráfico a la nube con accuracy de sistema ≥ 91%. El p95 local no cambia; el p95 de punta a punta de las consultas derivadas sí (red), y se reporta aparte (S5: la cascada mejora el promedio, no el p95)."
+  },
+  "TF-IDF + LogReg (referencia del notebook)": {
+    "p95_ms": 0.6,
+    "tamano_mb": 15.0,
+    "accuracy": 0.87,
+    "por_que": "Bolsa de n-gramas: sub-milisegundo, pero no generaliza paráfrasis entre intenciones parecidas (p. ej. card_arrival vs card_delivery_estimate): ~86-88%. Ubica cuánta accuracy compra el transformer."
+  }
+}

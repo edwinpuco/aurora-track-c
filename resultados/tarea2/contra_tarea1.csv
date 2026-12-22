@@ -1,0 +1,7 @@
+presupuesto,objetivo,medido,cumple,brecha
+"Latencia p95 tokenizer+modelo (Colab, proxy)",≤ 13.0 ms,136.91,False,10.53x el objetivo
+Latencia p95 tokenizer+modelo estimada en el teléfono,≤ 39 ms,410.7,False,supuesto k=3.0
+Tamaño de descarga (modelo + tokenizer),≤ 30 MB,268.8,False,9.0x el límite
+Memoria incremental del modelo (RSS),≤ 150 MB,847,False,RSS después de cargar y medir menos RSS antes de cargar
+"Accuracy (test, 3,080)",≥ 90%,0.9123,True,+1.2 puntos
+Tráfico a la nube,≤ 15%,0% (no hay cascada),True,todo local si cupiera en el teléfono

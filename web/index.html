@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurora · Clasificador de intenciones en el teléfono (Track C)</title>
+<style>
+  :root { --tinta:#1d2433; --suave:#5b6475; --linea:#e3e6ec; --fondo:#f7f8fa; --ok:#1f7a4d; --aviso:#b26a00; --mal:#b3261e; --acento:#2f5fd0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--tinta); background:var(--fondo); }
+  main { max-width: 920px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.35rem; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  .sub { color: var(--suave); margin: 0 0 18px; }
+  section { background:#fff; border:1px solid var(--linea); border-radius:10px; padding:16px; margin-bottom:14px; }
+  .fila { display:flex; gap:8px; flex-wrap:wrap; }
+  input[type=text] { flex:1 1 260px; padding:10px 12px; font-size:1rem; border:1px solid var(--linea); border-radius:8px; }
+  button { padding:10px 14px; font-size:.95rem; border:0; border-radius:8px; background:var(--acento); color:#fff; cursor:pointer; }
+  button.sec { background:#e9edf5; color:var(--tinta); }
+  button:disabled { opacity:.5; cursor:default; }
+  table { border-collapse: collapse; width:100%; font-size:.9rem; }
+  td, th { text-align:left; padding:5px 8px; border-bottom:1px solid var(--linea); vertical-align: top; }
+  th { color:var(--suave); font-weight:600; }
+  .num { text-align:right; font-variant-numeric: tabular-nums; }
+  .chip { display:inline-block; padding:2px 8px; border-radius:99px; font-size:.8rem; font-weight:600; }
+  .ok { background:#e3f3ea; color:var(--ok); } .aviso { background:#fff1dc; color:var(--aviso); } .mal { background:#fbe4e2; color:var(--mal); }
+  .barra { height:8px; background:#e9edf5; border-radius:4px; overflow:hidden; } .barra > i { display:block; height:100%; background:var(--acento); }
+  #decision { font-weight:600; margin:10px 0 6px; }
+  pre { background:#f3f5f8; padding:10px; border-radius:8px; overflow:auto; font-size:.8rem; max-height:260px; }
+  .muted { color:var(--suave); font-size:.85rem; }
+  progress { width:100%; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Aurora · ¿Qué quiere hacer el cliente?</h1>
+  <p class="sub">Clasificador de 77 intenciones (Banking77) corriendo <b>en este dispositivo</b> con ONNX Runtime Web. Si la confianza es baja, la consulta va a la nube. Escriban en inglés, como el dataset.</p>
+
+  <section>
+    <h2>Estado del modelo</h2>
+    <table id="estado"><tr><td>Cargando…</td></tr></table>
+  </section>
+
+  <section>
+    <h2>Probar una consulta</h2>
+    <div class="fila">
+      <input id="consulta" type="text" placeholder="p. ej. my card still hasn't arrived" autocomplete="off">
+      <button id="btnClasificar" disabled>Clasificar</button>
+    </div>
+    <div id="decision"></div>
+    <table id="top"></table>
+    <p class="muted" id="tiempos"></p>
+  </section>
+
+  <section>
+    <h2>Medir como el harness (paridad, latencia batch 1, accuracy)</h2>
+    <p class="muted">Usa las mismas 500 consultas, 20 de calentamiento y 3 corridas (mediana) que <code>harness_c.py</code>, más el test completo (3,080) para la accuracy. Primero verifica que el tokenizer de JavaScript da los mismos ids que Python. En un teléfono de gama baja tarda unos minutos.</p>
+    <div class="fila"><button id="btnBench" disabled>Medir</button><button id="btnDescargar" class="sec" disabled>Descargar resultados (JSON)</button></div>
+    <p><progress id="progreso" value="0" max="1" hidden></progress></p>
+    <table id="bench"></table>
+  </section>
+
+  <section>
+    <h2>Telemetría agregada (lo que vería Aurora, sin textos)</h2>
+    <p class="muted">Solo contadores por versión del modelo: cuántas consultas, cuántas fueron a la nube, histograma de confianza y de latencia. Nunca el texto de la consulta.</p>
+    <pre id="telemetria">{}</pre>
+    <button id="btnBorrarTele" class="sec">Reiniciar contadores</button>
+  </section>
+
+  <section>
+    <h2>Flota</h2>
+    <p class="muted">El modelo no viene dentro de la app: se baja según <code>manifest.json</code> (versión estable, candidata con % de rollout, kill switch y sha256 de cada archivo). Cambiar el manifiesto cambia el modelo de la flota sin publicar otra versión de la app.</p>
+    <pre id="flota">{}</pre>
+  </section>
+</main>
+<script src="tokenizer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

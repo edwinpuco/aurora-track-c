@@ -1,0 +1,261 @@
+##> md
+# Track C · Tarea 2 · Medir el "antes" del clasificador de intenciones de Aurora
+
+Notebook basado en el **C1_medir.ipynb oficial** del curso. Las celdas oficiales están sin cambios; las celdas marcadas con **[agregado]** solo *leen* o *miden aparte* (diagnóstico) y **no modifican `harness_c.py`**.
+
+**Antes de correr:** Entorno de ejecución → Cambiar tipo → **CPU**. Corran todo en orden, sin tocar el notebook mientras mide. Al final se descargan los archivos de la entrega.
+
+| Qué entrega la tarea 2 (track C) | Dónde sale |
+|---|---|
+| Tabla de la línea base (accuracy, p50/p95/p99 batch 1, tamaño, memoria) | `resultados_track_c.csv` (sección 2) |
+| Predicciones escritas **antes** de probar técnicas | `predicciones_track_c.json` (sección 3) |
+| Gráfica de Pareto | `pareto_track_c.png` (sección 5) |
+| Insumos de la página de análisis | `desglose_latencia_tarea2.json`, `contra_tarea1.csv` (secciones 4 y 6) |
+
+##> code
+!pip -q install transformers psutil onnx onnxruntime onnxscript
+
+##> md
+## 1. Cargar el harness y el modelo de línea base (oficial)
+
+##> code
+# Configuración que completa el profesor antes de compartir el notebook.
+URL_HARNESS = "https://raw.githubusercontent.com/carlos-ochoa/ai-in-production-mai-class/main/harnesses/track_c/harness_c.py"
+LINEA_BASE = "hetline/aurora-distilbert-banking77"   # repo de Hugging Face (usuario/modelo) o enlace directo a un zip
+
+import os, urllib.request, zipfile
+
+def _subir(nombre):
+    from google.colab import files
+    print(f"Sube {nombre}:")
+    files.upload()
+
+if not os.path.exists("harness_c.py"):
+    if URL_HARNESS:
+        urllib.request.urlretrieve(URL_HARNESS, "harness_c.py")
+    else:
+        _subir("harness_c.py")
+
+if not os.path.isdir("linea_base_distilbert"):
+    if LINEA_BASE.startswith("http"):
+        urllib.request.urlretrieve(LINEA_BASE, "linea_base.zip")
+    elif LINEA_BASE:
+        from huggingface_hub import snapshot_download
+        snapshot_download(LINEA_BASE, local_dir="linea_base_distilbert")
+    else:
+        _subir("linea_base_distilbert.zip")
+    if os.path.exists("linea_base.zip") or os.path.exists("linea_base_distilbert.zip"):
+        z = "linea_base.zip" if os.path.exists("linea_base.zip") else "linea_base_distilbert.zip"
+        zipfile.ZipFile(z).extractall(".")
+print("Listo:", os.path.exists("harness_c.py"), os.path.isdir("linea_base_distilbert"))
+
+##> code
+import harness_c as H
+H.configurar()                 # 2 hilos y semilla fija; una sola vez por entorno
+datos = H.cargar_banking77()
+H.entorno()
+
+##> code
+# [agregado] Verificar que el harness es la versión oficial (README del curso: c-1.0 · 25b868f8154c)
+assert H.VERSION == "c-1.0" and H._sha_harness() == "25b868f8154c", (H.VERSION, H._sha_harness())
+import psutil
+rss_antes_modelo_mb = psutil.Process().memory_info().rss / 1e6
+print("harness oficial ✔ · RSS antes de cargar el modelo:", round(rss_antes_modelo_mb), "MB")
+
+##> md
+## 2. Tarea 2 · Medir el "antes" (oficial)
+
+La línea base es DistilBERT ajustado en Banking77, en FP32 con PyTorch. Es la misma para todos.
+
+##> code
+predecir_base = H.predictor_hf("linea_base_distilbert")
+base = H.medir(predecir_base, nombre="Línea base · PyTorch FP32",
+               ruta_modelo="linea_base_distilbert", datos=datos)
+
+##> code
+# [agregado] Variación entre corridas: la guía pide repetir si una corrida es muy distinta.
+import statistics
+corr = [float(x) for x in base["p95_ms_corridas"].split(" / ")]
+dispersion = (max(corr) - min(corr)) / statistics.median(corr)
+print(f"p95 por corrida: {corr} · dispersión (máx-mín)/mediana = {dispersion:.1%}")
+if dispersion > 0.15:
+    print("⚠ Dispersión > 15 %: Colab comparte CPU. Repitan la celda anterior y anótenlo en 'notas'.")
+
+##> md
+## 3. Sus predicciones (parte de la tarea 2) — escritas ANTES de probar cualquier técnica
+
+Se predice el **factor** frente a la línea base recién medida (más honesto que inventar milisegundos absolutos), y el tamaño y la accuracy en términos absolutos. El razonamiento sale de S4 (qué limita al hardware) y de contar parámetros:
+
+* DistilBERT (con la cabeza de clasificación) tiene ~67.0 M parámetros: **~23.8 M en embeddings** (30,522 × 768 + posiciones) y **~42.5 M en las 6 capas**. En FP32 son ~268 MB.
+* Las consultas de Banking77 son cortas (~15 tokens con `[CLS]`/`[SEP]`): con batch 1, una parte no despreciable del tiempo es **overhead por operador** (PyTorch) y el **tokenizer**, no FLOPs.
+* Requisito de tamaño (≤ 30 MB): **ninguna cuantización de DistilBERT lo cumple** (INT8 ≈ 67 MB, INT4 ≈ 35 MB). Por eso las técnicas que realmente pensamos usar son la destilación a un estudiante de 4 capas + ONNX + INT8.
+
+##> code
+import json
+B = base  # fila medida de la línea base
+predicciones = {
+    "ONNX Runtime FP32 (DistilBERT)": {
+        "p95_ms": round(B["p95_ms"] / 1.3, 2), "tamano_mb": round(B["tamano_mb"], 0), "accuracy": B["accuracy"],
+        "por_que": "Mismo cómputo FP32; ONNX Runtime fusiona MatMul+Add+GELU y LayerNorm y quita overhead del "
+                   "intérprete de PyTorch por operador, que pesa con batch 1 y ~15 tokens. Espero 1.2-1.5x "
+                   "(S4, caso D). Calidad idéntica salvo redondeo."},
+    "ONNX Runtime INT8 dinámico (DistilBERT)": {
+        "p95_ms": round(B["p95_ms"] / 2.0, 2), "tamano_mb": 68.0, "accuracy": round(B["accuracy"] - 0.005, 4),
+        "por_que": "Pesos de MatMul y embeddings (Gather) a INT8: ~4x menos bytes (268 -> ~67 MB). En CPU x86 hay "
+                   "kernels INT8 (VNNI/AVX2), así que el cómputo de las capas Linear baja; la atención, softmax, "
+                   "LayerNorm y el tokenizer siguen en FP32: 1.5-2.5x total, no 4x. Pérdida esperada < 1 punto. "
+                   "Sigue sin cumplir 30 MB."},
+    "Poda 50% no estructurada (sin reentrenar)": {
+        "p95_ms": round(B["p95_ms"] / 1.0, 2), "tamano_mb": round(B["tamano_mb"], 0), "accuracy": round(B["accuracy"] - 0.02, 4),
+        "por_que": "Ceros sueltos en matrices densas: el runtime multiplica igual, así que 1x en latencia y "
+                   "mismo tamaño en safetensors denso. Sin reentrenar pierde algo de calidad (~2 puntos). "
+                   "Es la 'sorpresa habitual' de S4: la incluyo como control que espero descartar."},
+    "Quitar 2 de 6 capas (sin reentrenar)": {
+        "p95_ms": round(B["p95_ms"] / 1.4, 2), "tamano_mb": round(B["tamano_mb"] * 0.79, 0), "accuracy": 0.60,
+        "por_que": "Se elimina 1/3 del cómputo del encoder (~1.4x), pero los embeddings (36% de los pesos) quedan: "
+                   "tamaño ~0.79x. Las capas siguientes reciben representaciones que nunca vieron: espero una "
+                   "caída fuerte (~30 puntos). Control para mostrar por qué hay que destilar, no recortar."},
+    "Estudiante L4-H512 destilado + ONNX INT8": {
+        "p95_ms": round(B["p95_ms"] / 5.0, 2), "tamano_mb": 30.0, "accuracy": 0.915,
+        "por_que": "28.8 M parámetros (15.6 M en embeddings de 512): INT8 ≈ 29 MB + tokenizer 0.7 MB, justo en el "
+                   "límite de 30 MB. Capas: 12.6 M vs 42.5 M (3.4x menos FLOPs) y además INT8: ~5x. "
+                   "La destilación con logits del profesor recupera casi todo: ~91-92%."},
+    "Estudiante L4-H256 destilado + ONNX INT8": {
+        "p95_ms": round(B["p95_ms"] / 8.0, 2), "tamano_mb": 12.0, "accuracy": 0.895,
+        "por_que": "11.2 M parámetros, 7.8 M de ellos en embeddings: INT8 ≈ 11.3 MB + tokenizer. Las capas hacen "
+                   "13x menos FLOPs que DistilBERT, pero con tan poco cómputo dominan el overhead fijo y el "
+                   "tokenizer: espero ~8x, no 13x. Calidad ~89-90%: por eso va en cascada con la nube."},
+    "Estudiante L2-H128 destilado + ONNX INT8": {
+        "p95_ms": round(B["p95_ms"] / 12.0, 2), "tamano_mb": 5.0, "accuracy": 0.84,
+        "por_que": "4.4 M parámetros (3.9 M en embeddings): ~5 MB. Muy rápido, pero 2 capas de 128 no alcanzan "
+                   "para 77 intenciones finas: ~84%. Con esa calidad la cascada mandaría >15% a la nube."},
+    "Cascada L4-H256 INT8 -> DistilBERT en la nube": {
+        "p95_ms": round(B["p95_ms"] / 8.0, 2), "tamano_mb": 12.0, "accuracy": 0.915,
+        "por_que": "Lo dudoso (confianza baja) lo resuelve el profesor (~93%). Espero ~10-14% del tráfico a la nube "
+                   "con accuracy de sistema ≥ 91%. El p95 local no cambia; el p95 de punta a punta de las consultas "
+                   "derivadas sí (red), y se reporta aparte (S5: la cascada mejora el promedio, no el p95)."},
+    "TF-IDF + LogReg (referencia del notebook)": {
+        "p95_ms": 0.6, "tamano_mb": 15.0, "accuracy": 0.87,
+        "por_que": "Bolsa de n-gramas: sub-milisegundo, pero no generaliza paráfrasis entre intenciones parecidas "
+                   "(p. ej. card_arrival vs card_delivery_estimate): ~86-88%. Ubica cuánta accuracy compra el transformer."},
+}
+json.dump(predicciones, open("predicciones_track_c.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+import pandas as pd
+pd.DataFrame(predicciones).T[["p95_ms", "tamano_mb", "accuracy"]]
+
+##> md
+## 4. [agregado] Diagnóstico: ¿qué parte de la latencia es el tokenizer y cuál el modelo?
+
+Se mide aparte (no reemplaza al harness): mismas 500 consultas de `H.muestra_latencia`, batch 1, 20 de calentamiento, 3 corridas, mediana. También el largo de las consultas y en qué capas están los parámetros.
+
+##> code
+import time, statistics, numpy as np, torch
+
+tok, modelo = predecir_base.tokenizer, predecir_base.modelo
+muestra = H.muestra_latencia(datos["test_textos"])
+
+largos = np.array([len(tok(t, truncation=True, max_length=H.MAX_LENGTH)["input_ids"]) for t in datos["test_textos"]])
+print(f"Tokens por consulta (con [CLS]/[SEP]): media {largos.mean():.1f} · p50 {np.percentile(largos,50):.0f} · "
+      f"p95 {np.percentile(largos,95):.0f} · máx {largos.max()} · truncadas a 64: {(largos >= H.MAX_LENGTH).mean():.2%}")
+
+emb = sum(p.numel() for n, p in modelo.named_parameters() if "embeddings" in n)
+capas = sum(p.numel() for n, p in modelo.named_parameters() if ".layer." in n)
+total = sum(p.numel() for p in modelo.parameters())
+print(f"Parámetros: total {total/1e6:.1f} M · embeddings {emb/1e6:.1f} M ({emb/total:.0%}) · "
+      f"capas {capas/1e6:.1f} M ({capas/total:.0%}) · clasificador y resto {(total-emb-capas)/1e6:.2f} M")
+print(f"FP32: {total*4/1e6:.0f} MB · INT8 estimado: {total/1e6:.0f} MB · INT4 estimado: {total*0.5/1e6:.0f} MB")
+
+def pct(v, q):
+    return float(np.percentile(v, q))
+
+with torch.inference_mode():
+    for t in muestra[:H.N_CALENTAMIENTO]:
+        modelo(**tok([t], padding=True, truncation=True, max_length=H.MAX_LENGTH, return_tensors="pt"))
+    corridas = []
+    for _ in range(H.N_CORRIDAS):
+        t_tok, t_mod = [], []
+        for t in muestra:
+            t0 = time.perf_counter()
+            e = tok([t], padding=True, truncation=True, max_length=H.MAX_LENGTH, return_tensors="pt")
+            t1 = time.perf_counter()
+            modelo(**e).logits.argmax(-1).tolist()
+            t2 = time.perf_counter()
+            t_tok.append((t1 - t0) * 1000); t_mod.append((t2 - t1) * 1000)
+        corridas.append({"tok_p50": pct(t_tok, 50), "tok_p95": pct(t_tok, 95),
+                         "mod_p50": pct(t_mod, 50), "mod_p95": pct(t_mod, 95),
+                         "tok_media": statistics.fmean(t_tok), "mod_media": statistics.fmean(t_mod)})
+desglose = {k: round(statistics.median(c[k] for c in corridas), 3) for k in corridas[0]}
+desglose["fraccion_tokenizer_media"] = round(desglose["tok_media"] / (desglose["tok_media"] + desglose["mod_media"]), 3)
+desglose.update({"tokens_media": round(float(largos.mean()), 1), "tokens_p95": float(np.percentile(largos, 95)),
+                 "parametros_total_M": round(total / 1e6, 2), "parametros_embeddings_M": round(emb / 1e6, 2),
+                 "parametros_capas_M": round(capas / 1e6, 2),
+                 "rss_antes_modelo_mb": round(rss_antes_modelo_mb), "rss_final_mb": base["rss_mb"]})
+json.dump(desglose, open("desglose_latencia_tarea2.json", "w", encoding="utf-8"), indent=2)
+desglose
+
+##> md
+## 5. Referencia opcional del notebook oficial: ¿hace falta un transformer? y frontera de Pareto
+
+##> code
+import pickle
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+
+tfidf = make_pipeline(TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True),
+                      LogisticRegression(C=10, max_iter=2000))
+tfidf.fit(datos["train_textos"], datos["train_etiquetas"])
+pickle.dump(tfidf, open("tfidf.pkl", "wb"))
+H.medir(lambda t: tfidf.predict(t).tolist(), "TF-IDF + LogReg (referencia)", "tfidf.pkl", datos)
+
+##> code
+import pandas as pd
+res = pd.read_csv(H.ARCHIVO_RESULTADOS)
+display(res[["nombre", "accuracy", "p50_ms", "p95_ms", "p95_ms_corridas", "tamano_mb", "rss_mb", "harness_sha"]])
+H.grafica_pareto();
+
+##> md
+## 6. [agregado] La línea base contra los presupuestos de la tarea 1
+
+Los objetivos son los de la **hoja de presupuestos de la tarea 1** (no se ajustan al resultado). Del p95 de 50 ms en el teléfono, el recorrido de la solicitud asigna **39 ms a tokenizer + modelo** (lo que mide el harness); el resto es decisión, UI y margen. El teléfono se traduce a Colab con el supuesto **k = 3** (un núcleo Cortex-A55 de gama baja es ~3x más lento que Colab con 2 hilos): objetivo en Colab = 39 / 3 = **13 ms**. Ese factor se valida en el proyecto midiendo en el navegador de un teléfono.
+
+##> code
+K_TELEFONO = 3.0
+PRESUPUESTO_MODELO_MS = 39.0   # tokenizer + inferencia, del recorrido de la solicitud (design doc)
+inc_mem = float(base["rss_mb"]) - rss_antes_modelo_mb
+obj_colab = PRESUPUESTO_MODELO_MS / K_TELEFONO
+filas = [
+    ("Latencia p95 tokenizer+modelo (Colab, proxy)", f"≤ {obj_colab:.1f} ms", base["p95_ms"], base["p95_ms"] <= obj_colab,
+     f"{base['p95_ms'] / obj_colab:.2f}x el objetivo"),
+    ("Latencia p95 tokenizer+modelo estimada en el teléfono", "≤ 39 ms", round(base["p95_ms"] * K_TELEFONO, 1),
+     base["p95_ms"] * K_TELEFONO <= PRESUPUESTO_MODELO_MS, f"supuesto k={K_TELEFONO}"),
+    ("Tamaño de descarga (modelo + tokenizer)", "≤ 30 MB", base["tamano_mb"], base["tamano_mb"] <= 30,
+     f"{base['tamano_mb'] / 30:.1f}x el límite"),
+    ("Memoria incremental del modelo (RSS)", "≤ 150 MB", round(inc_mem), inc_mem <= 150,
+     "RSS después de cargar y medir menos RSS antes de cargar"),
+    ("Accuracy (test, 3,080)", "≥ 90%", base["accuracy"], base["accuracy"] >= 0.90,
+     f"{(base['accuracy'] - 0.90) * 100:+.1f} puntos"),
+    ("Tráfico a la nube", "≤ 15%", "0% (no hay cascada)", True, "todo local si cupiera en el teléfono"),
+]
+contra = pd.DataFrame(filas, columns=["presupuesto", "objetivo", "medido", "cumple", "brecha"])
+contra.to_csv("contra_tarea1.csv", index=False)
+contra
+
+##> md
+## 7. Condiciones de la medición y descarga de la entrega
+
+##> code
+import platform, subprocess
+print(H.entorno())
+print(subprocess.run("lscpu | grep -E 'Model name|^CPU\\(s\\)|Thread|Flags' | cut -c1-200", shell=True,
+                     capture_output=True, text=True).stdout)
+import transformers, onnxruntime, sklearn
+print({"torch": torch.__version__, "transformers": transformers.__version__, "onnxruntime": onnxruntime.__version__,
+       "sklearn": sklearn.__version__, "python": platform.python_version()})
+
+##> code
+from google.colab import files
+for f in ["resultados_track_c.csv", "predicciones_track_c.json", "pareto_track_c.png",
+          "desglose_latencia_tarea2.json", "contra_tarea1.csv"]:
+    if os.path.exists(f):
+        files.download(f)

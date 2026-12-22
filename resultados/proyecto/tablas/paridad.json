@@ -1,0 +1,11 @@
+{
+  "tokenizer_ids_identicos": 1.0,
+  "distilbert_fp32_vs_pytorch_base": 1.0,
+  "distilbert_int8_vs_pytorch_base": 0.9930209371884346,
+  "small_int8_vs_pytorch_base": 0.9481555333998006,
+  "mini_fp32_vs_pytorch_base": 0.9391824526420738,
+  "mini_int8_vs_pytorch_base": 0.9401794616151545,
+  "tiny_int8_vs_pytorch_base": 0.9272183449651047,
+  "mini_fp32_vs_pytorch_mini": 1.0,
+  "mini_int8_vs_pytorch_mini": 0.996011964107677
+}

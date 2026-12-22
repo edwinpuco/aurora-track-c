@@ -1,0 +1,16 @@
+{
+  "tok_p50": 0.473,
+  "tok_p95": 0.744,
+  "mod_p50": 54.37,
+  "mod_p95": 169.174,
+  "tok_media": 0.546,
+  "mod_media": 71.752,
+  "fraccion_tokenizer_media": 0.008,
+  "tokens_media": 15.1,
+  "tokens_p95": 31.0,
+  "parametros_total_M": 67.01,
+  "parametros_embeddings_M": 23.84,
+  "parametros_capas_M": 42.53,
+  "rss_antes_modelo_mb": 350,
+  "rss_final_mb": 1197.0
+}

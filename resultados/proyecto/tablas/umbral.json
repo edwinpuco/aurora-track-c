@@ -1,0 +1,13 @@
+{
+  "estudiante": "mini_int8",
+  "umbral": 0.0,
+  "regla": "umbral m\u00e1s bajo con acc local en validaci\u00f3n \u2265 0.93",
+  "pct_nube_val": 0.0,
+  "acc_local_val": 0.9351944167497508,
+  "cumple_tope_nube_en_val": true,
+  "pct_nube_test": 0.0,
+  "acc_local_test": 0.9136363636363637,
+  "acc_nube_derivadas_test": NaN,
+  "acc_sistema_test": 0.9136363636363637,
+  "cumple": true
+}

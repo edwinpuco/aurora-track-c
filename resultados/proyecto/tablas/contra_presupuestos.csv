@@ -1,0 +1,11 @@
+variante,tamano_mb,mem_inc_mb,p95_colab_ms,acc_sistema,pct_nube,p95_telefono_3GB_ms,p95_telefono_2GB_ms,original_3GB_30MB,nuevo_2GB_15MB
+DistilBERT · ONNX FP32,268.9,554.1,69.34,0.9123,0.0,208.0,277.4,False,False
+DistilBERT · ONNX INT8 dinámico,68.1,264.3,49.02,0.9101,0.0,147.1,196.1,False,False
+DistilBERT · poda 50% no estructurada,268.8,507.2,163.6,0.8747,0.0,490.8,654.4,False,False
+DistilBERT · 4 de 6 capas,212.1,458.3,90.19,0.7753,0.0,270.6,360.8,False,False
+Estudiante L4-H512 · destilado + ONNX INT8,29.7,161.4,9.84,0.9231,0.0,29.5,39.4,False,False
+Estudiante L4-H256 · destilado + ONNX FP32,45.6,142.3,4.63,0.9123,0.0,13.9,18.5,False,False
+Estudiante L4-H256 · destilado + ONNX INT8,12.1,104.3,3.56,0.9136,0.0,10.7,14.2,True,False
+Estudiante L2-H128 · destilado + ONNX INT8,5.2,73.5,1.12,0.9013,0.007,3.4,4.5,True,True
+TF-IDF + LogReg (referencia),15.1,177.5,6.75,0.8938,0.0,20.2,27.0,False,False
+Línea base · PyTorch FP32,268.8,511.2,170.8,0.9123,0.0,512.4,683.2,False,False

@@ -1,0 +1,27 @@
+fecha,variante,nombre,rss_antes_mb,rss_modelo_cargado_mb,rss_final_mb,incremento_carga_mb,incremento_total_mb,segundos_carga,harness_sha,pct_nube_en_medicion
+2026-12-22 00:58,base_pt,Línea base · PyTorch FP32,541,815,1122.0,274.7,581.3,4.05,25b868f8154c,
+2026-12-22 01:00,base_onnx_fp32,DistilBERT · ONNX FP32,541,955,1088.0,413.6,546.5,0.99,25b868f8154c,
+2026-12-22 01:02,base_onnx_int8,DistilBERT · ONNX INT8 dinámico,541,699,810.0,157.5,268.6,0.56,25b868f8154c,
+2026-12-22 01:06,poda50_pt,DistilBERT · poda 50% no estructurada,541,816,1120.0,274.6,578.6,3.73,25b868f8154c,
+2026-12-22 01:09,capas4_pt,DistilBERT · 4 de 6 capas,542,815,1083.0,273.6,541.3,4.92,25b868f8154c,
+2026-12-22 01:09,small_int8,Estudiante L4-H512 · destilado + ONNX INT8,541,628,703.0,86.8,161.7,0.22,25b868f8154c,
+2026-12-22 01:10,mini_fp32,Estudiante L4-H256 · destilado + ONNX FP32,541,640,685.0,98.4,143.7,0.36,25b868f8154c,
+2026-12-22 01:10,mini_int8,Estudiante L4-H256 · destilado + ONNX INT8,542,599,647.0,57.8,105.4,0.18,25b868f8154c,
+2026-12-22 01:10,tiny_int8,Estudiante L2-H128 · destilado + ONNX INT8,542,593,615.0,51.4,73.5,0.13,25b868f8154c,
+2026-12-22 01:10,tfidf,TF-IDF + LogReg (referencia),541,700,715.0,158.3,173.6,1.02,25b868f8154c,
+2026-12-22 01:14,cascada,Cascada L4-H256 INT8 -> DistilBERT (u=0.00),541,913,944.0,372.2,402.8,1.18,25b868f8154c,0.0
+2026-12-22 03:56,base_pt,Línea base · PyTorch FP32,240,456,791.0,216.8,551.5,16.43,25b868f8154c,
+2026-12-22 04:00,base_onnx_fp32,DistilBERT · ONNX FP32,240,661,794.0,421.1,554.1,6.41,25b868f8154c,
+2026-12-22 04:02,base_onnx_int8,DistilBERT · ONNX INT8 dinámico,240,393,504.0,153.3,264.3,4.17,25b868f8154c,
+2026-12-22 04:07,poda50_pt,DistilBERT · poda 50% no estructurada,240,441,747.0,201.0,507.2,19.4,25b868f8154c,
+2026-12-22 04:10,capas4_pt,DistilBERT · 4 de 6 capas,240,440,698.0,200.0,458.3,14.66,25b868f8154c,
+2026-12-22 04:11,small_int8,Estudiante L4-H512 · destilado + ONNX INT8,240,326,401.0,86.9,161.4,2.6,25b868f8154c,
+2026-12-22 04:12,mini_fp32,Estudiante L4-H256 · destilado + ONNX FP32,240,337,382.0,97.3,142.3,3.1,25b868f8154c,
+2026-12-22 04:12,mini_int8,Estudiante L4-H256 · destilado + ONNX INT8,240,297,344.0,57.6,104.3,1.51,25b868f8154c,
+2026-12-22 04:12,tiny_int8,Estudiante L2-H128 · destilado + ONNX INT8,239,290,313.0,51.0,73.5,1.49,25b868f8154c,
+2026-12-22 04:12,tfidf,TF-IDF + LogReg (referencia),239,403,417.0,163.1,177.5,2.38,25b868f8154c,
+2026-12-22 04:25,base_pt,Línea base · PyTorch FP32,240,441,751.0,200.9,511.2,5.56,25b868f8154c,
+2026-12-22 04:33,cascada,Cascada L4-H256 INT8 -> DistilBERT (u=0.00),240,620,651.0,380.8,411.4,1.93,25b868f8154c,0.0
+2026-12-22 04:34,cascada,Cascada L4-H256 INT8 -> DistilBERT (u=0.00),240,622,652.0,381.9,412.3,3.42,25b868f8154c,0.0
+2026-12-22 04:35,cascada,Cascada L4-H256 INT8 -> DistilBERT (u=0.00),240,618,648.0,378.3,408.0,1.17,25b868f8154c,0.0
+2026-12-22 04:43,cascada,Cascada L4-H256 INT8 -> DistilBERT (u=0.00),240,621,651.0,381.0,411.1,1.35,25b868f8154c,0.0
